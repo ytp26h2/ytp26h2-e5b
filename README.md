@@ -62,12 +62,12 @@ Windows 上若沒有 `python3` 指令，改用 `python`。埠被占用時：`POR
 
 資料包之後才拿到也沒關係：放進 `pack/` 後重跑一次 `python3 tools/build_db.py` 即可。
 
-## 操作錄影與截圖
+## 操作測試劇本、截圖與錄影
 
-- 操作錄影（約 40 秒）：[`docs/screens/demo_操作錄影.mp4`](docs/screens/demo_操作錄影.mp4)。依序是克漏字答錯與下一題、句子寫作先提示後重寫、出題關卡檢查、實測頁當場重算。
-- 主要畫面截圖：[`docs/screens/`](docs/screens/)，共 9 張，檔名就是畫面內容。
-
-還沒啟動之前，可以先看這兩樣，了解啟動後應該長什麼樣子。
+- **操作測試劇本**：[`docs/操作測試劇本.md`](docs/操作測試劇本.md)。8 個測試，每個都寫明要確認什麼、怎麼操作、應該看到什麼，並附上實際操作的截圖。想知道這個作品做了什麼，從這一份看起最快。
+- 操作錄影（約 40 秒）：[`docs/screens/demo_操作錄影.mp4`](docs/screens/demo_操作錄影.mp4)，是同一套操作的連續畫面。
+- 截圖原檔在 [`docs/screens/`](docs/screens/)，都在操作測試劇本裡引用並說明。
+- 5 分鐘桌邊示範怎麼講：[`docs/桌邊示範腳本.md`](docs/桌邊示範腳本.md)。
 
 ## 自己產生樣本庫與實測結果
 
@@ -173,5 +173,5 @@ data/                     candidates.json 題庫、pos_lexicon.json 詞性小表
 tests/                    planted.json 自建樣本、標註確認單.md、results/
 tools/                    build_db.py 建樣本庫、evaluate.py 實測、two_rounds.py 閉環紀錄、build_bank.py（LLM 層，選用）
 EVAL.md                   品質紀錄：實測結果、失敗案例、限制
-docs/                     桌邊示範腳本；screens/ 主要功能截圖與操作錄影
+docs/                     操作測試劇本、桌邊示範腳本；screens/ 截圖與操作錄影
 ```

@@ -2,7 +2,7 @@
 
 這份文件是開發過程的品質紀錄，不是作品本身。同樣的數字在作品的「實測」頁當場算得出來（`/lab` 是網址不是資料夾：`python3 app.py` 啟動後，用瀏覽器打開 `http://127.0.0.1:8000/lab`；畫面在 `static/lab.html`，計算在 `loop/lab.py`）；這裡多寫的是數字背後的判斷：為什麼漏、為什麼誤判、哪些還沒驗證。
 
-2026-12-08 實測，2026-12-09 在另一台電腦重現｜規則層，不呼叫任何模型｜重算：`python3 tools/build_db.py && python3 tools/evaluate.py`（逐步說明與產生的檔案見 `README.md` 的「自己產生樣本庫與實測結果」；操作錄影在 `docs/screens/demo_操作錄影.mp4`）
+2026-12-08 實測，2026-12-09 在另一台電腦重現｜規則層，不呼叫任何模型｜重算：`python3 tools/build_db.py && python3 tools/evaluate.py`（逐步說明與產生的檔案見 `README.md` 的「自己產生樣本庫與實測結果」；逐步操作與截圖見 `docs/操作測試劇本.md`，操作錄影在 `docs/screens/demo_操作錄影.mp4`）
 
 ## 0. 先宣告，後實測
 
