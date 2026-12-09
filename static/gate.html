@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/site.css">
+<title>出題關卡檢查｜錯哪練哪</title>
+</head>
+<body>
+<header class="top"><div><strong>錯哪練哪</strong><a href="/" data-p="/">克漏字練習</a><a href="/write" data-p="/write">句子寫作</a><a href="/gate" data-p="/gate">出題關卡檢查</a><a href="/lab" data-p="/lab">實測</a></div></header>
+<main>
+  <h1>出題關卡檢查：這一題可以出給學習者嗎？</h1>
+  <p class="sub">出題關卡要求一題四選一克漏字「可作答且正解唯一」。選一筆樣本，或直接改欄位、輸入自己的題目，看它被放行還是擋下，以及每一項檢查的結果。</p>
+  <section class="card">
+    <label for="case">樣本（來自樣本庫）</label>
+    <select id="case"></select>
+    <label for="stem">題幹（空格寫成 ___）</label>
+    <input id="stem" autocomplete="off">
+    <label>四個選項</label>
+    <div class="grid4"><input id="o0" aria-label="選項 1"><input id="o1" aria-label="選項 2"><input id="o2" aria-label="選項 3"><input id="o3" aria-label="選項 4"></div>
+    <div class="row">
+      <div><label for="answer">標示的正解</label><input id="answer" autocomplete="off"></div>
+      <div><button id="run" class="go">送進出題關卡</button></div>
+    </div>
+    <div class="fb" id="known"></div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>這次檢查過的樣本</h2>
+    <div class="scroll"><table><thead><tr><th>編號</th><th>已知狀態</th><th>問題在哪裡</th><th>關卡判定</th><th>對嗎</th><th>關卡給的理由</th></tr></thead>
+    <tbody id="log"><tr><td colspan="6">還沒有檢查</td></tr></tbody></table></div>
+    <p class="note" id="tally"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+document.querySelectorAll("header.top a").forEach(a => { if (a.dataset.p === location.pathname) a.classList.add("on"); });
+let cases = [], rows = [];
+function current() { return { stem:$('stem').value, options:[0,1,2,3].map(i => $('o'+i).value).filter(v => v !== ''), answer:$('answer').value }; }
+function selected() { return cases[$('case').value]; }
+function edited() { const c = selected(), n = current(); return !c || c.stem !== n.stem || c.answer !== n.answer || JSON.stringify(c.options) !== JSON.stringify(n.options); }
+function fill() {
+  const c = selected();
+  $('stem').value = c.stem; [0,1,2,3].forEach(i => $('o'+i).value = c.options[i] ?? ''); $('answer').value = c.answer;
+  $('result').innerHTML = ''; showKnown();
+}
+function showKnown() {
+  const c = selected();
+  $('known').textContent = edited() ? '自訂輸入：沒有已知狀態，只看關卡判定。'
+    : `已知狀態：${c.known}` + (c.note ? `｜問題在哪裡：${c.note}` : '');
+}
+async function run() {
+  const c = selected(), custom = edited();
+  const r = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...current(), id: custom ? null : c.id})}).then(x => x.json());
+  const blocked = r.verdict === '擋下';
+  let match = '自訂輸入，無法對照', cls = 'tag-na';
+  if (!custom) {
+    const flawed = c.known === '有問題';
+    if (blocked === flawed) { match = '是'; cls = 'tag-ok'; } else { match = flawed ? '否（漏抓）' : '否（誤判）'; cls = 'tag-bad'; }
+  }
+  const box = el('div', 'fb ' + (blocked ? 'bad' : 'ok'));
+  box.appendChild(el('strong', '', '出題關卡判定：' + r.verdict));
+  box.appendChild(el('div', '', blocked ? '理由：' + r.reasons.join('；') : '規則層的檢查都通過。'));
+  const ul = el('ul', 'checks');
+  r.checks.forEach(k => ul.appendChild(el('li', k.ok === null ? 'na' : (k.ok ? 'ok' : 'no'), (k.ok === null ? '未把關 ' : (k.ok ? '通過 ' : '未通過 ')) + k.check + '：' + (k.detail || k.what))));
+  box.appendChild(ul);
+  box.appendChild(el('div', cls, '和已知狀態對照，對嗎：' + match));
+  $('result').innerHTML = ''; $('result').appendChild(box);
+  if (r.similar && r.similar.length) {
+    const d = el('details'); d.appendChild(el('summary', '', '樣本庫裡最像的 ' + r.similar.length + ' 筆（相似樣本檢索）'));
+    const t = el('table'); r.similar.forEach(s => { const tr = el('tr'); [s.id, s.known, s.stem, s.note || '—', '相似度 ' + s.score].forEach(x => tr.appendChild(el('td', '', x))); t.appendChild(tr); });
+    d.appendChild(t); d.appendChild(el('p', 'note', '這裡只是把相近的已知樣本找出來給人參考。接上 LLM 層時，同一個檢索結果（只取調整用的樣本）會放進提示當作例子。'));
+    $('result').appendChild(d);
+  }
+  rows.push([custom ? '自訂' : c.id, custom ? '—' : c.known, custom ? '—' : (c.note || '—'), r.verdict, match, r.reasons.join('；') || '—']);
+  const tb = $('log'); tb.innerHTML = '';
+  rows.forEach(row => { const tr = el('tr'); row.forEach(t => tr.appendChild(el('td', '', t))); tb.appendChild(tr); });
+  const known = rows.filter(x => x[1] !== '—'), f = known.filter(x => x[1] === '有問題'), g = known.filter(x => x[1] === '沒問題');
+  $('tally').textContent = `有問題 ${f.length} 筆，擋下 ${f.filter(x => x[3] === '擋下').length} 筆；沒問題 ${g.length} 筆，誤擋 ${g.filter(x => x[3] === '擋下').length} 筆。`;
+}
+fetch('/api/cases').then(r => r.json()).then(list => {
+  cases = list; const sel = $('case'); let group = null, og = null;
+  list.forEach((c, i) => { if (c.group !== group) { group = c.group; og = document.createElement('optgroup'); og.label = group; sel.appendChild(og); }
+    const o = document.createElement('option'); o.value = i; o.textContent = `${c.id}｜${c.stem}`; og.appendChild(o); });
+  fill();
+});
+$('case').onchange = fill; $('run').onclick = run;
+['stem','answer','o0','o1','o2','o3'].forEach(id => $(id).oninput = showKnown);
+</script>
+</body>
+</html>

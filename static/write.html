@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/site.css">
+<title>句子寫作｜錯哪練哪</title>
+</head>
+<body>
+<header class="top"><div><strong>錯哪練哪</strong><a href="/" data-p="/">克漏字練習</a><a href="/write" data-p="/write">句子寫作</a><a href="/gate" data-p="/gate">出題關卡檢查</a><a href="/lab" data-p="/lab">實測</a></div></header>
+<main>
+  <h1>句子寫作</h1>
+  <p class="sub">用英文寫一兩句。系統先告訴你錯在哪一類、不給答案，你重寫一次之後才公布建議寫法。下一題依你這一題錯最多的類型決定。</p>
+  <section class="card" aria-live="polite">
+    <div class="meta" id="meta"></div>
+    <div class="why" id="why"></div>
+    <p class="stem" id="prompt"></p>
+    <label for="text" id="lab">你的回答（英文）</label>
+    <textarea id="text" autocomplete="off" spellcheck="false"></textarea>
+    <button id="send" class="go" style="margin-top:10px">送出</button>
+    <div id="fb"></div>
+    <button id="next" class="go" hidden style="margin-top:14px">下一題</button>
+  </section>
+  <section class="card">
+    <h2>這一輪的紀錄</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>題目</th><th>第一次的錯</th><th>重寫後</th><th>下一題，以及為什麼是這一題</th></tr></thead><tbody id="hist"><tr><td colspan="5">還沒有作答</td></tr></tbody></table></div>
+  </section>
+  <p class="note">這一頁的檢查只用規則，認得的錯誤類型有限。它在整個樣本庫上抓到多少、漏了什麼，都列在<a href="/lab">實測</a>頁。</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(r => r.json());
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+document.querySelectorAll("header.top a").forEach(a => { if (a.dataset.p === location.pathname) a.classList.add("on"); });
+let sid = null, pending = null;
+function show(q) {
+  $('meta').textContent = `第 ${q.round} 題｜練習重點：${q.focus}｜${q.id}`;
+  $('why').textContent = '為什麼是這一題：' + q.why;
+  $('prompt').textContent = q.prompt;
+  $('lab').textContent = q.stage === '重寫' ? '依提示重寫一次（英文）' : '你的回答（英文）';
+  $('send').hidden = false; $('next').hidden = true; $('text').disabled = false;
+}
+function list(fb) {
+  const box = el('div');
+  box.appendChild(el('div', '', fb.head || fb.text));
+  if (fb.items && fb.items.length) { const ul = el('ul'); fb.items.forEach(i => ul.appendChild(el('li', '', `〔${i.type}〕${i.line}`))); box.appendChild(ul); }
+  return box;
+}
+async function send() {
+  const r = await post('/api/write/answer', {sid, text: $('text').value});
+  $('fb').innerHTML = '';
+  if (r.error || !r.accepted) { $('fb').appendChild(el('div', 'fb warn', r.error || (r.gate + '。' + r.message))); return; }
+  if (r.stage === '提示') {
+    const d = el('div', 'fb bad'); d.appendChild(list(r.feedback)); $('fb').appendChild(d); show(r.question); $('text').focus(); return;
+  }
+  const d = el('div', 'fb ' + (r.feedback.items.length ? 'bad' : 'ok'));
+  if (r.first_errors) d.appendChild(el('div', '', `第一次有 ${r.first_errors} 處，重寫後剩 ${r.feedback.items.length} 處。`));
+  d.appendChild(list(r.feedback)); $('fb').appendChild(d);
+  if (r.dropped) $('fb').appendChild(el('p', 'note', `回饋關卡：有 ${r.dropped} 則回饋站不住（照建議改完仍被指出錯），沒有顯示給你。`));
+  pending = r.next; $('send').hidden = true; $('text').disabled = true; $('next').hidden = false; $('next').focus();
+  const tb = $('hist'); tb.innerHTML = '';
+  r.history.forEach(h => { const tr = el('tr');
+    [h.round, `${h.id}（${h.focus}）`, h.first_errors ? `${h.first_errors} 處：${h.types}` : '沒有發現', h.first_errors ? `剩 ${h.after_rewrite} 處` : '—', `${h.next_id}：${h.next_why}`].forEach(t => tr.appendChild(el('td', '', t)));
+    tb.appendChild(tr); });
+}
+$('send').onclick = send;
+$('next').onclick = () => { $('text').value = ''; $('fb').innerHTML = ''; show(pending); $('text').focus(); };
+post('/api/write/start', {}).then(r => { sid = r.sid; show(r.question); });
+</script>
+</body>
+</html>

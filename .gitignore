@@ -20,3 +20,15 @@ Thumbs.db
 *.bin
 *.mp4
 *.zip
+
+# 示範專案（題目 B 進階版）
+!.env.example
+pack/
+data/samples.db
+data/samples.db-journal
+data/llm_gate_cache.json
+_原始壓縮檔/
+_to_delete/
+# 含資料包內容的實測輸出，不進 repo（由 tools/evaluate.py 產生）
+tests/results/lab.json
+tests/results/pack_*_output.json

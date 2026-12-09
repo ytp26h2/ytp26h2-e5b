@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/site.css">
+<title>克漏字練習｜錯哪練哪</title>
+</head>
+<body>
+<header class="top"><div><strong>錯哪練哪</strong><a href="/" data-p="/">克漏字練習</a><a href="/write" data-p="/write">句子寫作</a><a href="/gate" data-p="/gate">出題關卡檢查</a><a href="/lab" data-p="/lab">實測</a></div></header>
+<main>
+  <h1>克漏字練習</h1>
+  <p class="sub">給國高中生（CEFR A2–B1）的英語詞彙練習。答錯哪一種詞類，下一題就再練同一種；答對才換下一種。</p>
+  <section class="card" aria-live="polite">
+    <div class="meta" id="meta"></div>
+    <div class="why" id="why"></div>
+    <p class="stem" id="stem"></p>
+    <div class="opts" id="opts"></div>
+    <div id="fb"></div>
+    <button id="next" class="go" hidden style="margin-top:14px">下一題</button>
+    <details><summary>這一題為什麼可以出給我？（出題關卡的檢查結果）</summary><ul class="checks" id="checks"></ul>
+    <p class="note">打勾的是規則層檢查過的項目。「正解唯一、正解沒標錯」需要懂語意，這個版本沒有把關，所以題庫裡的題目另外由人看過。</p></details>
+  </section>
+  <section class="card">
+    <h2>這一輪的紀錄</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>題目</th><th>作答</th><th>結果</th><th>下一題，以及為什麼是這一題</th></tr></thead><tbody id="hist"><tr><td colspan="5">還沒有作答</td></tr></tbody></table></div>
+  </section>
+  <p class="sub" id="gate"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(r => r.json());
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+document.querySelectorAll("header.top a").forEach(a => { if (a.dataset.p === location.pathname) a.classList.add("on"); });
+let sid = null, pending = null;
+function show(q) {
+  $('meta').textContent = `第 ${q.round} 題｜${q.skill} ${q.level}｜${q.id}`;
+  $('why').textContent = '為什麼是這一題：' + q.why;
+  $('stem').textContent = q.stem;
+  $('fb').innerHTML = ''; $('next').hidden = true;
+  const box = $('opts'); box.innerHTML = '';
+  q.options.forEach(o => { const b = el('button', '', o); b.onclick = () => answer(o, b); box.appendChild(b); });
+  const ul = $('checks'); ul.innerHTML = '';
+  q.checks.forEach(c => ul.appendChild(el('li', c.ok === null ? 'na' : (c.ok ? 'ok' : 'no'), (c.ok === null ? '未把關 ' : (c.ok ? '通過 ' : '未通過 ')) + c.check)));
+}
+async function answer(choice, btn) {
+  document.querySelectorAll('#opts button').forEach(b => b.disabled = true);
+  btn.classList.add('picked');
+  const r = await post('/api/answer', {sid, choice});
+  if (r.error || !r.accepted) { $('fb').innerHTML = ''; $('fb').appendChild(el('div', 'fb warn', r.error || r.message)); return; }
+  $('fb').innerHTML = ''; $('fb').appendChild(el('div', 'fb ' + (r.correct ? 'ok' : 'bad'), r.feedback));
+  if (!r.correct) $('fb').appendChild(el('p', 'note', '回饋關卡：' + (r.feedback_guard === '通過' ? '這則回饋沒有洩漏答案，通過。' : r.feedback_guard)));
+  pending = r.next; $('next').hidden = false; $('next').focus();
+  const tb = $('hist'); tb.innerHTML = '';
+  r.history.forEach(h => { const tr = el('tr');
+    [h.round, `${h.id}（${h.skill} ${h.level}）`, h.choice, h.correct ? '答對' : '答錯', `${h.next_id}：${h.next_why}`].forEach((t, i) => {
+      tr.appendChild(el('td', i === 3 ? (h.correct ? 'tag-ok' : 'tag-bad') : '', t)); });
+    tb.appendChild(tr); });
+}
+$('next').onclick = () => show(pending);
+post('/api/start', {}).then(r => { sid = r.sid; show(r.question); });
+fetch('/api/gate').then(r => r.json()).then(g => {
+  const blocked = g.report.filter(x => x.verdict === '擋下');
+  $('gate').textContent = `題庫：候選 ${g.report.length} 題，出題關卡放行 ${g.passed} 題` + (blocked.length ? `；擋下 ${blocked.map(x => x.id + '（' + x.reasons.join('、') + '）').join('、')}` : '');
+});
+</script>
+</body>
+</html>

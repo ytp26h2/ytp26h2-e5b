@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/site.css">
+<title>實測｜錯哪練哪</title>
+</head>
+<body>
+<header class="top"><div><strong>錯哪練哪</strong><a href="/" data-p="/">克漏字練習</a><a href="/write" data-p="/write">句子寫作</a><a href="/gate" data-p="/gate">出題關卡檢查</a><a href="/lab" data-p="/lab">實測</a></div></header>
+<main>
+  <h1>實測：三個關卡各擋下什麼、漏了什麼</h1>
+  <p class="sub">打開這一頁時，系統把樣本庫裡每一筆「已知有問題」和「已知沒問題」的樣本送進關卡，當場算出下面的數字。數字不是事先寫好的。</p>
+  <div id="root" aria-live="polite"><section class="card">計算中……</section></div>
+  <section class="card">
+    <h2>試一句</h2>
+    <p class="sub">輸入一兩句英文，看句子檢查怎麼判。可以貼一句沒有錯的句子，確認它不會被亂改；也可以把系統給的修正句再貼回來，確認它不再指出錯。</p>
+    <textarea id="s" autocomplete="off" spellcheck="false">Yesterday I go to the park with two friend.</textarea>
+    <button id="try" class="go" style="margin-top:10px">檢查這一句</button>
+    <div id="sres"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+document.querySelectorAll("header.top a").forEach(a => { if (a.dataset.p === location.pathname) a.classList.add("on"); });
+const frac = a => a ? `${a[0]}/${a[1]}` : '—';
+const TYPE = {answer_leak:'題幹洩漏答案', format:'格式錯誤', multiple_correct:'正解不唯一', pos_mismatch:'只靠詞性可答', wrong_key:'正解標錯',
+  agreement:'主詞動詞一致', article:'冠詞', plural:'單複數', preposition:'介系詞', pronoun:'代名詞', tense:'時態', verb_form:'動詞形式', word_choice:'用字與詞性',
+  word_order:'字序', comparative:'比較級', countable:'可數與不可數', sentence_structure:'句子結構'};
+function table(head, rows) {
+  const t = el('table'), tr = el('tr'); head.forEach((h, i) => tr.appendChild(el('th', i ? 'num' : '', h)));
+  const th = el('thead'); th.appendChild(tr); t.appendChild(th); const tb = el('tbody');
+  rows.forEach(r => { const x = el('tr'); r.forEach((c, i) => x.appendChild(el('td', i ? 'num' : '', c))); tb.appendChild(x); });
+  t.appendChild(tb); const w = el('div', 'scroll'); w.appendChild(t); return w;
+}
+function listing(title, items) {
+  const d = el('details'); d.appendChild(el('summary', '', `${title}（${items.length} 筆）`));
+  if (!items.length) { d.appendChild(el('p', 'note', '沒有。')); return d; }
+  const t = el('table'); items.forEach(m => { const tr = el('tr'); [m.id, TYPE[m.type] || m.type || '', m.text, m.note || ''].forEach(x => tr.appendChild(el('td', '', x))); t.appendChild(tr); });
+  const w = el('div', 'scroll'); w.appendChild(t); d.appendChild(w); return d;
+}
+function section(title, lead, body) { const s = el('section', 'card'); s.appendChild(el('h2', '', title)); s.appendChild(el('p', 'sub', lead)); body.forEach(b => s.appendChild(b)); return s; }
+function byType(data, srcs) {
+  const keys = [...new Set(srcs.flatMap(s => Object.keys(data[s].by_type || {})))].sort();
+  return table(['各類有問題的樣本，擋下（抓到）幾筆', ...srcs.map(s => NAME[s])], keys.map(k => [TYPE[k] || k, ...srcs.map(s => frac((data[s].by_type || {})[k]))]));
+}
+let NAME = {};
+function render(d) {
+  const root = $('root'); root.innerHTML = '';
+  if (!d.available) { root.appendChild(el('section', 'card', '樣本庫還沒建立。請先執行 python3 tools/build_db.py，再重新整理這一頁。')); return; }
+  d.sources.forEach(([k, v]) => NAME[k] = v);
+  const sm = el('section', 'card'); sm.appendChild(el('h2', '', '樣本庫裡有什麼'));
+  sm.appendChild(el('p', 'sub', '「調整用」是寫規則時看著改的樣本；「報數字用」是寫規則時不拿來調整的樣本。對外說關卡有多準，只能用報數字用的那一欄。'));
+  const KIND = {cloze:'克漏字題', sentence:'學習者的句子', essay:'作文'};
+  sm.appendChild(table(['種類｜來源｜用途｜已知狀態', '筆數'], d.summary.map(r => [`${KIND[r.kind]}｜${r.source}｜${r.role}｜${r.known}`, r.n])));
+  root.appendChild(sm);
+  const c = d.cloze, cs = ['P', 'X', 'own'];
+  root.appendChild(section('出題關卡：有問題的題目，擋得下來嗎？', `對象是四選一克漏字。目前只有規則層（LLM 層：${d.llm}）。比較基準是「沒有關卡」：全部放行，有問題的題目一筆都擋不下。`, [
+    table(['', ...cs.map(s => NAME[s])], [
+      ['有問題的題目，擋下', ...cs.map(s => frac(c[s].caught))],
+      ['沒問題的題目，誤擋', ...cs.map(s => frac(c[s].false_alarm))],
+      ['比較基準（沒有關卡）擋下', ...cs.map(s => frac(c[s].baseline_caught))]]),
+    byType(c, cs),
+    el('p', 'note', '讀法：格式、洩漏答案、只靠詞性可答，規則層擋得到一部分；「正解不唯一」「正解標錯」需要懂語意，規則層一筆都擋不下。這是這個版本最大的限制。'),
+    listing('漏掉的有問題題目（報數字用 X）', c.X.misses), listing('誤擋的沒問題題目（報數字用 X 與自建）', [...c.X.false_alarms, ...c.own.false_alarms]), listing('漏掉的有問題題目（自建）', c.own.misses)]));
+  const s = d.sentence, ss = ['P', 'X'];
+  root.appendChild(section('回饋關卡（句子）：指出的錯，真的是錯嗎？', '對象是對話裡學習者說的每一句。看兩件事：標註的錯抓到幾個；沒有錯的句子有幾句被指出錯。比較基準是「不檢查」：一個錯都抓不到。', [
+    table(['', ...ss.map(x => NAME[x])], [
+      ['標註的錯，抓到', ...ss.map(x => frac(s[x].caught))],
+      ['沒有錯的句子，被指出錯', ...ss.map(x => frac(s[x].false_alarm))],
+      ['抓到的錯裡，建議寫法和標註一致', ...ss.map(x => frac(s[x].exact_correction))],
+      ['比較基準（不檢查）抓到', ...ss.map(x => frac(s[x].baseline_caught))]]),
+    byType(s, ss),
+    listing('漏掉的錯（報數字用 X）', s.X.misses), listing('沒有錯卻被指出錯的句子（報數字用 X）', s.X.false_alarms),
+    table(['回饋關卡的自我檢查（對象：被指出錯的句子）', ...ss.map(x => NAME[x])], [
+      ['把系統的修正句再送回去檢查，不再指出錯', ...ss.map(x => frac(d.guard[x].stable))],
+      ['第一輪提示裡出現了修正後的寫法（洩漏答案）', ...ss.map(x => frac(d.guard[x].hint_leaks_answer))]])]));
+  const e = d.essay;
+  root.appendChild(section('回饋關卡（作文）：錯越多，分數越低嗎？', '對象是同一篇作文的幾個版本，錯誤數不同。把同一篇的版本兩兩比較，錯比較多的那一版分數應該比較低。比較基準是「每一篇都給同分」，正確率是 0.5。', [
+    table(['', ...ss.map(x => NAME[x])], [
+      ['兩兩比較，順序正確', ...ss.map(x => `${e[x].order[0]}/${e[x].order[1]}（${(e[x].order[0] / e[x].order[1]).toFixed(2)}）`)],
+      ['標註的錯，抓到', ...ss.map(x => frac(e[x].caught))],
+      ['沒有錯的版本，被指出錯', ...ss.map(x => frac(e[x].false_alarm))]]),
+    listing('順序不對或同分的版本組合（報數字用 X）', e.X.misses)]));
+  root.appendChild(el('section', 'card', '限制：這份示範專案的規則作者在檢查資料包時讀過 X 的全部內容，所以 X 這一欄不是真正「沒看過」的結果，會偏高。主辦方事後用 12 筆真正沒看過的樣本試過：有問題的克漏字擋下 0/4，有錯的句子抓到 1/3，沒問題的都沒有被誤擋。各隊自己做的時候，請在開始調整之前就把報數字用的樣本分出去，而且不要打開來看。'));
+}
+fetch('/api/lab').then(r => r.json()).then(render);
+$('try').onclick = async () => {
+  const r = await fetch('/api/sentence', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:$('s').value})}).then(x => x.json());
+  const box = $('sres'); box.innerHTML = '';
+  if (!r.accepted) { box.appendChild(el('div', 'fb warn', '作答判讀關卡：這次輸入不計分。' + r.message)); return; }
+  const d = el('div', 'fb ' + (r.findings.length ? 'bad' : 'ok'));
+  d.appendChild(el('strong', '', r.findings.length ? `指出 ${r.findings.length} 處，分數 ${r.score}` : '沒有發現規則認得的錯誤，分數 100'));
+  const ul = el('ul'); r.findings.forEach(f => ul.appendChild(el('li', '', `「${f.span}」→「${f.correction}」〔${TYPE[f.type] || f.type}，規則 ${f.rule}〕`))); d.appendChild(ul);
+  if (r.findings.length) d.appendChild(el('div', '', '修正後：' + r.corrected));
+  if (r.dropped.length) d.appendChild(el('p', 'note', `回饋關卡拿掉了 ${r.dropped.length} 則站不住的回饋：` + r.dropped.map(x => `${x.span}（${x.why}）`).join('、')));
+  box.appendChild(d);
+};
+</script>
+</body>
+</html>

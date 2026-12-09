@@ -1,0 +1,8 @@
+{
+ "_說明": "規則層用的小詞性表：常見基本字。查不到的字當作「不知道」，不會拿來判斷。",
+ "verb": ["be","go","come","eat","drink","run","walk","read","write","sing","play","sleep","cook","buy","sell","make","take","give","get","see","look","watch","open","close","help","work","study","learn","teach","like","love","want","need","know","think","say","tell","ask","answer","decide","bring","carry","wear","drive","swim","jump","sit","stand","live","visit","wash","clean","call","find","lose","build","break","send","meet","pay","begin","finish","forget","remember"],
+ "noun": ["apple","book","car","dog","cat","house","school","teacher","student","water","food","friend","family","city","river","tree","flower","table","chair","door","window","bus","train","money","time","day","year","morning","night","phone","computer","bag","shoe","hat","rain","sun","moon","music","movie","game","story","picture","doctor","hospital","park","store","street","beach","garden","kitchen"],
+ "adj": ["good","bad","big","small","hot","cold","new","old","young","happy","sad","green","red","blue","black","white","tall","short","long","fast","slow","easy","hard","sunny","rainy","windy","cloudy","hungry","thirsty","angry","sleepy","busy","quiet","noisy","clean","dirty","rich","poor","kind","nice","polite","heavy","light","sweet","salty","late","early","empty","full","narrow","wide"],
+ "adv": ["very","often","always","never","sometimes","here","there","now","then","soon","well","too","again","also","today","yesterday","tomorrow"],
+ "ed_adjectives": ["exhausted","surprised","tired","excited","bored","interested","worried","crowded","shocked","pleased","scared","confused","embarrassed","disappointed","frightened","relaxed","married","closed","frozen"]
+}
