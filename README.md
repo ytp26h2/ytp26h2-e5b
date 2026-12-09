@@ -62,6 +62,32 @@ Windows 上若沒有 `python3` 指令，改用 `python`。埠被占用時：`POR
 
 資料包之後才拿到也沒關係：放進 `pack/` 後重跑一次 `python3 tools/build_db.py` 即可。
 
+## 操作錄影與截圖
+
+- 操作錄影（約 40 秒）：[`docs/screens/demo_操作錄影.mp4`](docs/screens/demo_操作錄影.mp4)。依序是克漏字答錯與下一題、句子寫作先提示後重寫、出題關卡檢查、實測頁當場重算。
+- 主要畫面截圖：[`docs/screens/`](docs/screens/)，共 9 張，檔名就是畫面內容。
+
+還沒啟動之前，可以先看這兩樣，了解啟動後應該長什麼樣子。
+
+## 自己產生樣本庫與實測結果
+
+repo 裡沒有樣本庫（`data/samples.db`）和完整的實測輸出（`tests/results/lab.json`），因為兩者都含資料包內容。它們由下面兩個指令在你的電腦上產生，各只要幾秒鐘。
+
+| 步驟 | 指令 | 產生什麼 | 怎麼確認成功 |
+|---|---|---|---|
+| 1. 建樣本庫 | `python3 tools/build_db.py` | `data/samples.db` | 畫面列出每一類樣本的筆數；有資料包時合計 324 筆，沒有時顯示「只匯入自建樣本 10 筆」 |
+| 2. 跑實測 | `python3 tools/evaluate.py` | 畫面印出結果表，並存成 `tests/results/lab.json` | 表格第一列「出題關卡｜有問題的題目，擋下」是 6/10、18/40、2/5 |
+| 3.（選用）看閉環紀錄 | `python3 tools/two_rounds.py` | `tests/results/two_rounds.json` | 答錯與答對的下一題不同 |
+| 4.（選用）用資料包的計分程式對照 | `python3 tools/evaluate.py --pack` | `tests/results/pack_A_output.json`、`pack_B_…`、`pack_C_…` | 把這三個檔交給資料包裡的 `score.py` |
+
+常見狀況：
+
+- 執行 `evaluate.py` 出現「樣本庫還沒建立」：先做步驟 1。
+- 資料包欄位全部是 0/0：`pack/` 沒放好。確認 `pack/data/` 存在，再重做步驟 1。
+- 想重來：直接重做步驟 1，樣本庫會整個重建，不需要先刪檔。
+
+**「實測」頁（`/lab`）是什麼。** `/lab` 是網址，不是資料夾。`python3 app.py` 啟動後，用瀏覽器打開 <http://127.0.0.1:8000/lab> 就是「實測」頁（上方選單最右邊的「實測」）。每次打開，它都把樣本庫的樣本重新送進三個關卡，當場算出和步驟 2 相同的數字，並列出漏掉與誤判的清單。對應的程式是 `static/lab.html`（畫面）與 `loop/lab.py`（計算），`tools/evaluate.py` 呼叫的是同一段計算。
+
 ## 四個頁面
 
 | 頁面 | 給誰看 | 內容 |
@@ -147,5 +173,5 @@ data/                     candidates.json 題庫、pos_lexicon.json 詞性小表
 tests/                    planted.json 自建樣本、標註確認單.md、results/
 tools/                    build_db.py 建樣本庫、evaluate.py 實測、two_rounds.py 閉環紀錄、build_bank.py（LLM 層，選用）
 EVAL.md                   品質紀錄：實測結果、失敗案例、限制
-docs/                     桌邊示範腳本；screens/ 主要功能截圖
+docs/                     桌邊示範腳本；screens/ 主要功能截圖與操作錄影
 ```

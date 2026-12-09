@@ -23,6 +23,8 @@ Thumbs.db
 
 # 示範專案（題目 B 進階版）
 !.env.example
+# 操作錄影要進 repo（不含資料包內容）
+!docs/screens/*.mp4
 pack/
 data/samples.db
 data/samples.db-journal
